@@ -1,4 +1,18 @@
-function inspect(source){
+const defaultSheet = { width: 210, height: 297, origin: 'TR' };
+
+function sheetBounds({width,height,origin}) {
+  const valid = n => Number.isFinite(n) && n >= 1 && n <= 2000;
+  if (!valid(width) || !valid(height) || !['TL','TR','BL','BR'].includes(origin)) {
+    throw new RangeError('Invalid sheet geometry');
+  }
+  const right = origin.endsWith('R'), top = origin.startsWith('T');
+  return {left: right ? -width : 0, right: right ? 0 : width,
+    bottom: top ? -height : 0, top: top ? 0 : height};
+}
+
+function inspect(source, sheet=defaultSheet){
+  const bounds = sheetBounds(sheet);
+  const outside = (x,y) => x < bounds.left || x > bounds.right || y < bounds.bottom || y > bounds.top;
   let x=0,y=0,z=null,mm=false,abs=false,end=false,draw=0,travel=0
   const lines=[],errors=[]
   const fail=(i,msg)=>errors.push('L'+i+' · '+msg)
@@ -27,8 +41,8 @@ function inspect(source){
     if(z===null){stop('Chưa xác định Z');break}
     const u=a.X??x,v=a.Y??y,d=Math.hypot(u-x,v-y)
     const ink=z<=0,rapid=match[1]==='0'
-    const bad=u>0||u< -210||v>0||v< -297||x>0||x< -210||y>0||y< -297
-    if(bad)fail(i,'Đoạn vượt khổ A4')
+    const bad=outside(x,y)||outside(u,v)
+    if(bad)fail(i,'Đoạn vượt mép giấy')
     if(rapid&&z<5)fail(i,'G0 ngang khi Z < 5 mm')
     if(ink)draw+=d
     else travel+=d
@@ -40,4 +54,5 @@ function inspect(source){
   if(!end)errors.push('Chưa đọc được M30')
   return {lines,errors,draw,travel}
 }
-if(typeof module!=='undefined')module.exports=inspect
+if(typeof module!=='undefined')module.exports=Object.assign(inspect,{sheetBounds})
+
