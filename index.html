@@ -1,0 +1,38 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PlotLens • A4</title>
+<style>
+*{box-sizing:border-box}body{margin:4vh auto;padding:0 5%;max-width:1100px;font:16px/1.5 system-ui;color:#153339;background:#eef3f2}main{display:grid;grid-template-columns:1fr 1fr;gap:24px}section{min-width:0}b{letter-spacing:2px;color:#006e65}h1{margin:8px 0;font-size:32px}textarea{width:100%;height:280px;border:0;border-radius:12px;background:#132f36;color:#bef4e1;font:15px/1.55 monospace;padding:20px}button,label.btn{display:inline-block;background:#006e65;color:white;padding:10px 14px;font:inherit;border:0;border-radius:8px;margin:4px 0;cursor:pointer}canvas{width:100%;max-width:365px;background:white;box-shadow:0 6px 18px #15333915}aside{text-align:center}pre{white-space:pre-wrap;color:#a3361b;max-height:180px;overflow:auto}output{display:block;font-weight:bold;margin-top:12px}small{display:block;margin:12px 0}@media(max-width:720px){main{grid-template-columns:1fr}}
+</style>
+<b>PLOTLENS　/　0.1.0</b><h1>Kiểm tra đường bút CNC</h1>
+<p>A4 dọc · Gốc trên phải (0, 0) · X âm sang trái, Y âm xuống dưới · Đơn vị mm</p>
+<main><section>
+<label class="btn">Mở tệp<input hidden id="file" type="file"></label>
+<button id="sample">Mẫu hình núi</button> <button id="fault">Thử mẫu lỗi</button>
+<textarea aria-label="G-code" id="src" spellcheck="false"></textarea>
+<output id="stats"></output><pre id="report" aria-live="polite"></pre>
+<small>Giả định bút chạm giấy tại Z0, G0 ngang ở Z ≥ 5. Chỉ xem trước hình học. Không xác nhận an toàn vận hành hoặc kiểm tra va chạm.</small>
+</section><aside><canvas width="840" height="1188" id="paper"></canvas>
+<p>🟢 Nét bút　┄ Di chuyển　🔴 Cảnh báo</p></aside></main>
+<script src="core.js"></script><script>
+const $=id=>document.getElementById(id),src=$('src'),ctx=$('paper').getContext('2d')
+const demo='G21\nG90\nG17\nG0 Z5\nG0 X-185 Y-195\nG1 Z0 F100\nG1 X-125 Y-95 F600\nG1 X-85 Y-155\nG1 X-65 Y-125\nG1 X-25 Y-195\nG1 X-185 Y-195\nG0 Z5\nG0 X-140 Y-120\nG1 Z0 F100\nG1 X-125 Y-130 F600\nG1 X-110 Y-117.5\nG0 Z5\nM05\nM30'
+function render(){
+ ctx.clearRect(0,0,840,1188)
+ $('stats').textContent=''
+ if(src.value.length>500000){$('report').textContent='Tối đa 500.000 ký tự';return}
+ const r=inspect(src.value)
+ for(let i=0;i<300;i+=10){
+ ctx.fillStyle='#e4eceb';ctx.fillRect(i*4,0,1,1188);ctx.fillRect(0,i*4,840,1)}
+ for(const [x,y,u,v,color,up] of r.lines){
+ ctx.strokeStyle=color;ctx.lineWidth=up?3:5;ctx.setLineDash(up?[10,8]:[])
+ ctx.beginPath();ctx.moveTo(840+x*4,-y*4);ctx.lineTo(840+u*4,-v*4);ctx.stroke()}
+ $('stats').textContent='Nét '+r.draw.toFixed(1)+' mm  ·  Nhấc bút đi '+r.travel.toFixed(1)+' mm  ·  '+r.errors.length+' thông báo'
+ $('report').textContent=r.errors.slice(0,100).join('\n')||'Không phát hiện lỗi trong phạm vi kiểm tra.'
+}
+function show(s){src.value=s;render()}
+src.oninput=render
+$('sample').onclick=()=>show(demo)
+$('fault').onclick=()=>show(demo.replace('X-25','X-220').replace('G0 Z5','G0 Z2'))
+$('file').onchange=async e=>{const f=e.target.files[0];if(f)show(f.size>500000?'Tệp quá lớn (500 KB)':await f.text())}
+show(demo)
+</script></html>
